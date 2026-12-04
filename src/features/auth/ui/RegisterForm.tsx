@@ -1,31 +1,35 @@
 import { useForm } from "react-hook-form";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
-import { useLoginMutation } from "../api/baseApi";
+import { useRegisterMutation } from "../api/authApi";
 
-type LoginValues = {
+
+type RegisterValues = {
   email: string;
   password: string;
 };
 
-export function LoginForm() {
+export function RegisterForm() {
   const {
     register,
     handleSubmit,
+    reset,
     setError,
     formState: { errors },
-  } = useForm<LoginValues>({ mode: "onChange" });
+  } = useForm<RegisterValues>({ mode: "onChange" });
 
-  const [loginUser, { isLoading }] = useLoginMutation();
+  const [registerUser, { isLoading, isSuccess }] =
+    useRegisterMutation();
 
-  async function onSubmit(data: LoginValues) {
+  async function onSubmit(data: RegisterValues) {
     try {
-      await loginUser(data).unwrap();
+      await registerUser(data).unwrap();
+      reset();
     } catch (error) {
       const apiError = error as FetchBaseQueryError;
-      let message = "Не вдалося увійти. Спробуйте ще раз.";
+      let message = "Не вдалося зареєструватися";
 
-      if (apiError.status === 401) {
-        message = "Неправильний email або пароль";
+      if (apiError.status === 409) {
+        message = "Користувач із таким email вже існує";
       } else if (apiError.status === "FETCH_ERROR" ||
                  apiError.status === "TIMEOUT_ERROR") {
         message = "Не вдалося з'єднатися із сервером";
@@ -39,19 +43,18 @@ export function LoginForm() {
   }
 
   return (
-    <form className="login-form" noValidate
+    <form className="register-form" noValidate
       onSubmit={handleSubmit(onSubmit)}>
-      <h2>Вхід</h2>
+      <h2>Реєстрація</h2>
       <input type="email" placeholder="Email"
         {...register("email", {
           required: "Введіть email",
           maxLength: {
-            value: 254,
-            message: "Email занадто довгий",
+            value: 254, message: "Email занадто довгий",
           },
           pattern: {
             value: /^\S+@\S+\.\S+$/,
-            message: "Некоректний email",
+            message: "Некоректний формат email",
           },
         })}
       />
@@ -61,6 +64,12 @@ export function LoginForm() {
       <input type="password" placeholder="Пароль"
         {...register("password", {
           required: "Введіть пароль",
+          minLength: {
+            value: 8, message: "Мінімум 8 символів",
+          },
+          maxLength: {
+            value: 128, message: "Максимум 128 символів",
+          },
         })}
       />
       {errors.password && (
@@ -69,8 +78,11 @@ export function LoginForm() {
       {errors.root && (
         <p className="form-error">{errors.root.message}</p>
       )}
+      {isSuccess && (
+        <p>Реєстрацію завершено. Тепер можна увійти.</p>
+      )}
       <button type="submit" disabled={isLoading}>
-        {isLoading ? "Виконується вхід..." : "Увійти"}
+        {isLoading ? "Реєстрація..." : "Зареєструватися"}
       </button>
     </form>
   );
